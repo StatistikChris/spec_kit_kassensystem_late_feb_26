@@ -1,9 +1,21 @@
+**FR-026**: Das System MUSS einen Trainings-/Testmodus bieten, in dem Transaktionen nicht in echte Tagessummen einfließen, aber auf dem Z-Bon separat ausgewiesen werden. Jeder Bediener kann beim Login explizit zwischen „Produktivmodus“ und „Trainingsmodus“ wählen. Die gewählte Betriebsart MUSS während der gesamten Session klar und unübersehbar angezeigt werden. Ein Wechsel ist erst nach erneutem Login möglich.
 # Feature Specification: Bar-Kassensystem (Web-App)
 
 **Feature Branch**: `001-bar-kassensystem`  
 **Created**: 2026-02-25  
 **Status**: Draft  
 **Input**: Modernes Kassensystem für eine Bar als Web-App, tablet-bedienbar, konform mit deutschem Fiskalrecht (KassenSichV, TSE, DSFinV-K, GoBD, Einzelaufzeichnungspflicht, Belegausgabepflicht)
+
+
+## Clarifications
+
+### Session 2026-02-25
+
+- Q: Wie soll die Bediener-Authentifizierung funktionieren? → A: Anmeldung per Benutzername und Passwort — jeder Bediener erhält individuelle Zugangsdaten, Anmeldung erfolgt zu Beginn der Schicht.
+
+- Q: Wie erfolgt die Kartenzahlungs-Bestätigung? → A: Manuelle Bestätigung — Barkeeper tippt Betrag am Terminal ein und bestätigt im System nur die Zahlungsart „Karte“.
+
+- Q: Kann der Betreiber zwischen Cloud-TSE und Hardware-TSE wechseln? → A: Feste Auswahl — TSE-Typ wird bei Inbetriebnahme festgelegt und kann später nicht mehr geändert werden.
 
 ---
 
@@ -130,6 +142,7 @@ Berechtigte Nutzer können alle steuerrelevanten Daten im DSFinV-K-Format export
 - **FR-004**: Das System MUSS mindestens 20 parallele offene Tisch-Tabs verwalten können.
 - **FR-005**: Das System MUSS Mengenänderungen, Hinzufügen und Entfernen von Artikeln aus einem offenen Tab ermöglichen.
 - **FR-006**: Das System MUSS die Zahlungsarten Bargeld und Kartenzahlung (EC/Kreditkarte) unterstützen; gemischte Zahlungen MÜSSEN möglich sein.
+	Die Kartenzahlung erfolgt per **manueller Bestätigung**: Der Barkeeper tippt den Zahlbetrag am EC-Terminal ein und bestätigt im Kassensystem die Zahlungsart „Karte“. Es findet keine direkte Integration mit dem Terminal statt; der Abgleich erfolgt durch den Bediener. Das System MUSS den Zahlbetrag und die Zahlungsart im Transaktionsdatensatz speichern und auf dem Bon ausweisen.
 - **FR-007**: Bei Barzahlung MUSS das System das Wechselgeld automatisch berechnen und anzeigen.
 - **FR-008**: Das System MUSS offene Tabs tischweise kennzeichnen und übersichtlich auf dem Hauptbildschirm darstellen.
 
@@ -163,7 +176,7 @@ Berechtigte Nutzer können alle steuerrelevanten Daten im DSFinV-K-Format export
 #### Benutzer- & Rollenverwaltung
 
 - **FR-024**: Das System MUSS mindestens drei Rollen unterstützen: Barkeeper (Verkauf, eigene Bons), Kassenverantwortlicher (Abschluss, Storno, Berichte), Administrator (Produkte, Benutzer, Systemkonfiguration).
-- **FR-025**: Jede Aktion MUSS einer Bediener-ID zugeordnet sein; eine anonyme Bedienung DARF NICHT möglich sein.
+**FR-025**: Jede Aktion MUSS einer Bediener-ID zugeordnet sein; eine anonyme Bedienung DARF NICHT möglich sein. Die Authentifizierung erfolgt ausschließlich per Benutzername und Passwort. Jeder Bediener meldet sich zu Beginn der Schicht mit seinen persönlichen Zugangsdaten an. Passwörter MÜSSEN als sichere Hashes gespeichert werden (kein Klartext). Ein Administrator MUSS Passwörter zurücksetzen können.
 - **FR-026**: Das System MUSS einen Trainings-/Testmodus bieten, in dem Transaktionen nicht in echte Tagessummen einfließen, aber auf dem Z-Bon separat ausgewiesen werden.
 
 #### Datenhaltung & Aufbewahrung (GoBD, § 147 AO)
@@ -199,7 +212,7 @@ Berechtigte Nutzer können alle steuerrelevanten Daten im DSFinV-K-Format export
 - **Artikel (Produkt)**: Stammdatum. ID, Name, Preis, USt-Satz, Kategorie, Status (aktiv/inaktiv), Preishistorie (versioniert).
 - **TischTab (offener Bon)**: Laufende, noch nicht abgeschlossene Bestellung. Tischnummer/-bezeichnung, Positionsliste, Bediener, Eröffnungszeitpunkt, letzter Änderungszeitpunkt.
 - **Z-Bon**: Tagesendsummen-Datensatz. Fortlaufende Nummer, Erstellungszeitpunkt, Nullstellungszähler, Summenfelder je USt-Satz, Storno-/Retour-Summen, Zahlartensummation.
-- **Bediener (Benutzer)**: ID, Name, Rolle, Status, Passwort-Hash, An-/Abmelde-Protokoll.
+- **Bediener (Benutzer)**: ID, Name, Rolle, Status, Passwort-Hash, An-/Abmelde-Protokoll. Authentifizierung erfolgt per Benutzername und Passwort.
 - **TSE-Protokolleintrag**: Unveränderlicher Datensatz je TSE-signierter Transaktion. Transaktionsnummer, TSE-Seriennummer, Prüfwert, Zeitstempel, Vorgangstyp.
 - **AuditLog**: Append-only-Log. Zeitstempel, Bediener-ID, Entitätstyp, Entitäts-ID, Aktion (CREATE/UPDATE/CANCEL/CLOSE), Vorher-/Nachher-Werte.
 - **Kassenmeldung**: Kassensystem-Seriennummer, TSE-Art, Zertifizierungsnummer, Inbetriebnahmezeitpunkt, Betriebsstätten-Adresse.
@@ -208,14 +221,23 @@ Berechtigte Nutzer können alle steuerrelevanten Daten im DSFinV-K-Format export
 
 ## Assumptions & Constraints
 
+### Klarstellung: Trainings-/Testmodus
+
+Der Trainings-/Testmodus kann von jedem Bediener beim Login explizit gewählt werden. Die Betriebsart ist für die gesamte Session festgelegt und wird im UI klar angezeigt. Ein Wechsel ist nur durch erneutes Ausloggen und Login möglich.
+
 - **Plattform**: Progressive Web App (PWA), betrieben im Browser auf Tablets >= 10 Zoll. Keine native iOS- oder Android-App.
 - **Betrieb**: Eine Bar, ein Betriebsstandort, bis zu 5 gleichzeitige Bediener-Tablets.
 - **TSE**: Cloud-TSE-Lösung (API-basiert, z. B. fiskaly) oder lokal per Hardware-TSE. Das System stellt eine Abstraktionsschicht bereit; die konkrete TSE-Wahl obliegt dem Betreiber.
+	Die Auswahl des TSE-Typs (Cloud oder Hardware) erfolgt einmalig bei Inbetriebnahme und ist nachträglich NICHT mehr änderbar. Ein Wechsel der TSE-Konfiguration ist nur durch Neuinstallation und vollständigen Abschluss aller offenen Bons/Tagesabschlüsse möglich.
 - **Drucker**: ESC/POS-Bondrucker mit WebUSB- oder Netzwerk-Anbindung.
 - **USt-Sätze**: Gastronomie-Getraenke i. d. R. 19 % (Alkohol und Softdrinks Vor-Ort-Verzehr); bestimmte Speisen 7 % — pro Artikel konfigurierbar.
 - **Währung**: Euro, kein Fremdwährungs-Support in V1.
 - **Kassenmeldung**: Meldedaten werden aufbereitet; ELSTER-Übermittlung erfolgt manuell oder durch den Steuerberater (kein automatisierter ERiC-Upload in V1).
 - **Datenspeicherung**: Primär lokal mit serverseitiger Synchronisation für Backup und Mehrtablet-Betrieb.
+
+### Klarstellung: Benutzer-Authentifizierung
+
+Die Anmeldung am System erfolgt ausschließlich per Benutzername und Passwort. Jeder Bediener erhält individuelle Zugangsdaten. Alternative Verfahren wie PIN, Token oder NFC sind in V1 nicht vorgesehen.
 
 ---
 
